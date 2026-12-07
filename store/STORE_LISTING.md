@@ -30,8 +30,8 @@ Most "AI usage" is invisible. This extension notices your browser's calls to 19 
 
 PRIVATE BY DESIGN
 - To look up a TrustScore it sends only the site's domain (slack.com, never acme.slack.com or the page address), with no cookies or identifiers. Intranet hosts, IP addresses and sites on shared hosting platforms (github.io, vercel.app…) aren't looked up.
-- Observes only calls to the known AI services above. The contents of your requests and prompts are never read.
-- Your Shadow-AI inventory stays on your device unless you connect it to your organization's workspace. Nothing is sold.
+- Observes only calls to the known AI services above. The contents of your requests, prompts and files are never stored or sent.
+- Your Shadow-AI inventory stays on your device unless you connect it to your organization's workspace. When connected, the names of files you attach to AI chat apps are reported too, and, if your organization turns on detailed monitoring, an estimate of the tokens you send (measured on your device; the text never leaves it). Nothing is sold.
 
 Free. Independent. Built by TrustModel.ai — the AI assurance control plane.
 ```
@@ -61,7 +61,7 @@ Show independent trust ratings (TrustScore) for the websites the user visits, an
 - **idle** — count active time on AI chat apps only while the user is at the computer: the once-a-minute check skips a minute when Chrome reports the user idle or the screen locked. Chrome gives only active/idle/locked; no activity details.
 - **webRequest** — observe (never modify or block) requests to a fixed, curated list of known AI-platform endpoints in order to detect Shadow-AI usage.
 - **host permissions (`*://*/*`, `wss://*/*`)** — Chrome reports a request to an extension only when it has access to both the request's host and the page that made it. Access to all sites lets the extension notice calls to the listed AI services made from any page (AI features built into other sites), and `wss://` covers AI WebSocket APIs. The webRequest filter lists only the AI endpoints; no other requests are observed. The install-time warning is unchanged from v2.2.5 ("Read and change all your data on all websites", already required by the content script).
-- **content script on all sites** — inject a small, read-only on-page TrustScore indicator on scored sites; it reads only the page's URL, no page content. On AI chat apps only, it also notices when the user attaches files (file chooser, drag-and-drop, paste) and passes on the number of files and their total size; never file names, types or contents. A text paste of 1,000+ characters is counted by size band (1,000+ / 10,000+); the text and its exact length are never stored or sent.
+- **content script on all sites** — inject a small, read-only on-page TrustScore indicator on scored sites; it reads only the page's URL, no page content. On AI chat apps only, it also notices when the user attaches files (file chooser, drag-and-drop, paste) and passes on the number of files, their total size, and each file's name (no path) and size; never types or contents. Names are kept only while connected to a workspace. A text paste of 1,000+ characters is counted by size band (1,000+ / 10,000+); the text and its exact length are never stored or sent. Only while connected and when the organization has turned on detailed monitoring, it notices when the user sends a message (Enter in the message box, or a Send button) and passes on the length of the message box's text, from which an estimated token count (~4 characters per token) is kept; the text is never stored or sent. The popup says when detailed monitoring is on.
 
 **Data usage disclosures** — check these to match the code:
 - ☑ Does NOT sell or transfer user data to third parties (beyond the single purpose).
@@ -70,8 +70,8 @@ Show independent trust ratings (TrustScore) for the websites the user visits, an
 - **Data collected — tick these** (Compliance to confirm the category choices):
   - **Web history**: the registrable domain of each public site visited is sent to api.trustmodel.ai for its TrustScore (no subdomain, path, query or cookies).
   - **Personally identifiable information**: the user's email address, only when they submit the rate/verify form, and the work email returned when they connect a workspace.
-  - **User activity** (network monitoring): only when connected to a workspace, per-AI-service call counts, active time on AI chat apps (seconds), the number and total size of files attached on AI chat apps (never names, types or contents), the number of large text pastes by size band (never the text) and times are sent to the user's organization.
-- Not collected: website content, page text, request or prompt contents, keystrokes, location, health, financial, or authentication information.
+  - **User activity** (network monitoring): only when connected to a workspace, per-AI-service call counts, active time on AI chat apps (seconds), the number and total size of files attached on AI chat apps and each file's name and size (never types or contents), the number of large text pastes by size band (never the text), with detailed monitoring (an organization setting, off by default) the estimated tokens sent to AI chat apps (never the text), and times are sent to the user's organization. Compliance to confirm whether file names and token estimates also need **Website content** or **Personal communications** ticked.
+- Not collected: website content, page text, request, prompt or file contents, keystrokes (with detailed monitoring the Enter key that sends a message is noticed; nothing typed is recorded), location, health, financial, or authentication information.
 
 **Privacy policy URL**
 https://trustmodel.ai/chrome-extension-privacy   (served by trustclone-plan-builder; keep it in step with `store/privacy-policy.html` — Google requires a reachable URL)

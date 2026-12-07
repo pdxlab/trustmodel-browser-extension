@@ -72,7 +72,8 @@ function pageOriginOf(initiator, documentUrl) {
 
 // ── Local Shadow-AI inventory in chrome.storage.local ──
 // Shape: { [serviceId]: { id, service, category, hits, activeSeconds, filesAttached, bytesAttached,
-//                         largePastes, veryLargePastes, firstSeen, lastSeen, pages: {origin: count} } }
+//                         largePastes, veryLargePastes, estimatedTokens, files: [{seq, name, size}],
+//                         fileSeq, firstSeen, lastSeen, pages: {origin: count} } }
 const SHADOW_KEY = "shadowAI";
 
 // Every read-modify-write of the inventory runs one at a time (TRUS-2621).
@@ -133,22 +134,88 @@ function recordActiveTime(svc, seconds) {
 
 // ── Files attached (TRUS-2698) ──
 // content.js reports how many files the user picked, dragged in or pasted on an
-// AI chat app, and their total size; never names, types or contents. The page
-// is classified here from the sender, never from what the page claims.
+// AI chat app, their total size, and each file's name and size; never types or
+// contents. The page is classified here from the sender, never from what the
+// page claims. Names are kept only while connected to a workspace (the caller
+// passes none otherwise), in a short per-app queue until a report carries them.
 const MAX_FILES_PER_ATTACH = 100;
 const MAX_BYTES_PER_ATTACH = 2 ** 33; // 8 GiB
+const MAX_FILE_NAME = 255;
+const MAX_PENDING_FILE_NAMES = 200; // per app; the oldest go first
 
-function recordFilesAttached(svc, count, bytes) {
+const clampBytes = (value) => Math.min(Math.max(0, Math.floor(Number(value) || 0)), MAX_BYTES_PER_ATTACH);
+
+// The base name only: never a path (a page can build a File with any name).
+function cleanFileName(name) {
+  return String(name || "").split(/[\\/]/).pop().replace(/[\x00-\x1f\x7f]/g, "").trim().slice(0, MAX_FILE_NAME);
+}
+
+function recordFilesAttached(svc, count, bytes, files) {
   const n = Math.min(Math.max(0, Math.floor(Number(count) || 0)), MAX_FILES_PER_ATTACH);
   if (!n) return Promise.resolve();
-  const size = Math.min(Math.max(0, Math.floor(Number(bytes) || 0)), MAX_BYTES_PER_ATTACH);
+  const size = clampBytes(bytes);
+  const named = (Array.isArray(files) ? files.slice(0, n) : [])
+    .map((f) => ({ name: cleanFileName(f && f.name), size: clampBytes(f && f.size) }))
+    .filter((f) => f.name);
   const now = Date.now();
   return updateShadow((inv) => {
     const e = inv[svc.id] || { id: svc.id, service: svc.service, category: svc.category, hits: 0, firstSeen: now, pages: {} };
     e.filesAttached = (e.filesAttached || 0) + n;
     e.bytesAttached = (e.bytesAttached || 0) + size;
+    if (named.length) {
+      let seq = e.fileSeq || 0;
+      const queue = (e.files || []).concat(named.map((f) => ({ seq: ++seq, name: f.name, size: f.size })));
+      e.fileSeq = seq;
+      e.files = queue.slice(-MAX_PENDING_FILE_NAMES);
+    }
     e.lastSeen = now;
     inv[svc.id] = e;
+    return inv;
+  });
+}
+
+// After a report: drop the names it carried. `reported` is the new watermark
+// ({ [serviceId]: { fileSeq, firstSeen } }); an entry cleared and started again
+// meanwhile (new firstSeen) keeps its names.
+function forgetReportedFiles(reported) {
+  return updateShadow((inv) => {
+    for (const [id, mark] of Object.entries(reported || {})) {
+      const e = inv[id];
+      if (e && e.files && mark && mark.firstSeen === e.firstSeen) {
+        e.files = e.files.filter((f) => f.seq > (mark.fileSeq || 0));
+      }
+    }
+    return inv;
+  });
+}
+
+// ── Estimated tokens sent (TRUS-2698, detailed monitoring) ──
+// Only when the organization turned detailed monitoring on (the caller checks):
+// content.js measures the length of the message in the app's message box when
+// the user sends it, and passes only that number. ~4 characters per token.
+const MAX_PROMPT_CHARS = 2000000;
+
+function recordPromptSent(svc, chars) {
+  const n = Math.min(Math.max(0, Math.floor(Number(chars) || 0)), MAX_PROMPT_CHARS);
+  if (!n) return Promise.resolve();
+  const now = Date.now();
+  return updateShadow((inv) => {
+    const e = inv[svc.id] || { id: svc.id, service: svc.service, category: svc.category, hits: 0, firstSeen: now, pages: {} };
+    e.estimatedTokens = (e.estimatedTokens || 0) + Math.ceil(n / 4);
+    e.lastSeen = now;
+    inv[svc.id] = e;
+    return inv;
+  });
+}
+
+// On disconnect: names and token estimates are for the organization this
+// browser was connected to; none of them go to the next one.
+function forgetDetailedUsage() {
+  return updateShadow((inv) => {
+    for (const e of Object.values(inv)) {
+      delete e.files;
+      delete e.estimatedTokens;
+    }
     return inv;
   });
 }

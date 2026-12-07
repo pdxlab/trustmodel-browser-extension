@@ -233,16 +233,36 @@ chrome.webRequest.onBeforeRequest.addListener(
 // ── Message handler for popup ──
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  // Files attached on AI chat apps (TRUS-2698). The page is classified from the
-  // sending tab's URL, so a page can't claim to be an AI app.
-  if (request.action === "isAIApp" || request.action === "filesAttached" || request.action === "largePaste") {
+  // Files attached, pastes and messages sent on AI chat apps (TRUS-2698). The
+  // page is classified from the sending tab's URL, so a page can't claim to be
+  // an AI app.
+  if (["isAIApp", "filesAttached", "largePaste", "promptSent"].includes(request.action)) {
     const svc = sender && sender.tab ? classifyAIApp(sender.url || sender.tab.url || "") : null;
+    if (request.action === "isAIApp" && svc) {
+      // detailed: whether to measure the messages sent (detailed monitoring).
+      detailedMonitoringOn((on) => sendResponse({ aiApp: true, detailed: on }));
+      return true;
+    }
     if (request.action === "filesAttached" && svc) {
-      recordFilesAttached(svc, request.count, request.bytes).then(() => sendResponse({ ok: true }));
+      // File names only while connected: they're kept to be reported, and
+      // never to an organization this browser wasn't connected to yet.
+      getEnrollment((enr) => {
+        const names = isReporting(enr) ? request.files : null;
+        recordFilesAttached(svc, request.count, request.bytes, names).then(() => sendResponse({ ok: true }));
+      });
       return true;
     }
     if (request.action === "largePaste" && svc) {
       recordLargePaste(svc, request.veryLarge === true).then(() => sendResponse({ ok: true }));
+      return true;
+    }
+    if (request.action === "promptSent" && svc) {
+      // Checked here too: the page may have loaded before detailed monitoring
+      // was turned off.
+      detailedMonitoringOn((on) => {
+        if (!on) return sendResponse({ ok: false });
+        recordPromptSent(svc, request.chars).then(() => sendResponse({ ok: true }));
+      });
       return true;
     }
     sendResponse({ aiApp: !!svc, ok: false });
