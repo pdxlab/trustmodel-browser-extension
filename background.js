@@ -317,6 +317,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 function tmBootstrapReporting() {
   applyManagedConfig(() => {});
   chrome.alarms.create("tm-report", { periodInMinutes: 15 });
+  // Active time on AI apps (TRUS-2698): sampled once a minute, kept locally,
+  // and only reported with the 15-minute report when connected.
+  chrome.alarms.create("tm-active", { periodInMinutes: 1 });
 }
 chrome.runtime.onInstalled.addListener((details) => {
   // On update: flush the score cache so any stale 0-10 entries from prior
@@ -353,4 +356,5 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     transmitNow(() => {});
     pruneScoreCache();
   }
+  if (alarm.name === "tm-active") tickActiveTime();
 });
