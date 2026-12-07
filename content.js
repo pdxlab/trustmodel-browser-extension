@@ -164,3 +164,31 @@
     }, 10000);
   });
 })();
+
+// ── Files attached on AI chat apps (TRUS-2698) ──
+// Runs only on pages the background classifies as an AI chat app (the same
+// list as active time). Counts the files the user picks, drags in or pastes,
+// and their total size. File names, types and contents are never read or sent.
+(function () {
+  chrome.runtime.sendMessage({ action: 'isAIApp' }, (resp) => {
+    if (chrome.runtime.lastError || !resp || !resp.aiApp) return;
+    const report = (files) => {
+      if (!files || !files.length) return;
+      let bytes = 0;
+      for (const f of files) bytes += f.size || 0;
+      chrome.runtime.sendMessage({ action: 'filesAttached', count: files.length, bytes });
+    };
+    const isFileInput = (el) => el instanceof HTMLInputElement && el.type === 'file';
+    document.addEventListener('change', (e) => {
+      if (isFileInput(e.target)) report(e.target.files);
+    }, true);
+    document.addEventListener('drop', (e) => {
+      // A drop onto a file input also fires its change event: counted there.
+      if (isFileInput(e.target)) return;
+      report(e.dataTransfer && e.dataTransfer.files);
+    }, true);
+    document.addEventListener('paste', (e) => {
+      report(e.clipboardData && e.clipboardData.files);
+    }, true);
+  });
+})();

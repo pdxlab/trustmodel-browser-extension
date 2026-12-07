@@ -71,7 +71,8 @@ function pageOriginOf(initiator, documentUrl) {
 }
 
 // ── Local Shadow-AI inventory in chrome.storage.local ──
-// Shape: { [serviceId]: { id, service, category, hits, activeSeconds, firstSeen, lastSeen, pages: {origin: count} } }
+// Shape: { [serviceId]: { id, service, category, hits, activeSeconds, filesAttached, bytesAttached,
+//                         firstSeen, lastSeen, pages: {origin: count} } }
 const SHADOW_KEY = "shadowAI";
 
 // Every read-modify-write of the inventory runs one at a time (TRUS-2621).
@@ -124,6 +125,28 @@ function recordActiveTime(svc, seconds) {
   return updateShadow((inv) => {
     const e = inv[svc.id] || { id: svc.id, service: svc.service, category: svc.category, hits: 0, firstSeen: now, pages: {} };
     e.activeSeconds = (e.activeSeconds || 0) + seconds;
+    e.lastSeen = now;
+    inv[svc.id] = e;
+    return inv;
+  });
+}
+
+// ── Files attached (TRUS-2698) ──
+// content.js reports how many files the user picked, dragged in or pasted on an
+// AI chat app, and their total size; never names, types or contents. The page
+// is classified here from the sender, never from what the page claims.
+const MAX_FILES_PER_ATTACH = 100;
+const MAX_BYTES_PER_ATTACH = 2 ** 33; // 8 GiB
+
+function recordFilesAttached(svc, count, bytes) {
+  const n = Math.min(Math.max(0, Math.floor(Number(count) || 0)), MAX_FILES_PER_ATTACH);
+  if (!n) return Promise.resolve();
+  const size = Math.min(Math.max(0, Math.floor(Number(bytes) || 0)), MAX_BYTES_PER_ATTACH);
+  const now = Date.now();
+  return updateShadow((inv) => {
+    const e = inv[svc.id] || { id: svc.id, service: svc.service, category: svc.category, hits: 0, firstSeen: now, pages: {} };
+    e.filesAttached = (e.filesAttached || 0) + n;
+    e.bytesAttached = (e.bytesAttached || 0) + size;
     e.lastSeen = now;
     inv[svc.id] = e;
     return inv;

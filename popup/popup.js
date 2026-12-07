@@ -212,10 +212,12 @@ function renderShadow(inv) {
     const pages = Object.keys(s.pages || {}).length;
     const mins = Math.round((s.activeSeconds || 0) / 60);
     const active = mins > 0 ? ` · ${mins} min active` : "";
+    const nFiles = s.filesAttached || 0;
+    const files = nFiles > 0 ? ` · ${nFiles} file${nFiles === 1 ? "" : "s"} attached` : "";
     return (
       `<div class="sa-item">` +
         `<div><div class="sa-name">${s.service}</div>` +
-        `<div class="sa-cat">${s.category} · ${pages} page${pages === 1 ? "" : "s"}${active} · ${timeAgo(s.lastSeen)}</div></div>` +
+        `<div class="sa-cat">${s.category} · ${pages} page${pages === 1 ? "" : "s"}${active}${files} · ${timeAgo(s.lastSeen)}</div></div>` +
         `<div class="sa-hits">${s.hits}×</div>` +
       `</div>`
     );
