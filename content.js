@@ -169,7 +169,12 @@
 // Runs only on pages the background classifies as an AI chat app (the same
 // list as active time). Counts the files the user picks, drags in or pastes,
 // and their total size. File names, types and contents are never read or sent.
+// A text paste of 1,000+ characters is counted too, by size band only
+// (1,000+ or 10,000+): its length is read to pick the band, then discarded;
+// the text itself is never stored or sent.
 (function () {
+  const LARGE_PASTE = 1000; // characters
+  const VERY_LARGE_PASTE = 10000;
   chrome.runtime.sendMessage({ action: 'isAIApp' }, (resp) => {
     if (chrome.runtime.lastError || !resp || !resp.aiApp) return;
     const report = (files) => {
@@ -188,7 +193,16 @@
       report(e.dataTransfer && e.dataTransfer.files);
     }, true);
     document.addEventListener('paste', (e) => {
-      report(e.clipboardData && e.clipboardData.files);
+      const cd = e.clipboardData;
+      if (!cd) return;
+      if (cd.files && cd.files.length) {
+        report(cd.files);
+        return;
+      }
+      const length = (cd.getData('text/plain') || '').length;
+      if (length >= LARGE_PASTE) {
+        chrome.runtime.sendMessage({ action: 'largePaste', veryLarge: length >= VERY_LARGE_PASTE });
+      }
     }, true);
   });
 })();

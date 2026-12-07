@@ -72,7 +72,7 @@ function pageOriginOf(initiator, documentUrl) {
 
 // ── Local Shadow-AI inventory in chrome.storage.local ──
 // Shape: { [serviceId]: { id, service, category, hits, activeSeconds, filesAttached, bytesAttached,
-//                         firstSeen, lastSeen, pages: {origin: count} } }
+//                         largePastes, veryLargePastes, firstSeen, lastSeen, pages: {origin: count} } }
 const SHADOW_KEY = "shadowAI";
 
 // Every read-modify-write of the inventory runs one at a time (TRUS-2621).
@@ -147,6 +147,22 @@ function recordFilesAttached(svc, count, bytes) {
     const e = inv[svc.id] || { id: svc.id, service: svc.service, category: svc.category, hits: 0, firstSeen: now, pages: {} };
     e.filesAttached = (e.filesAttached || 0) + n;
     e.bytesAttached = (e.bytesAttached || 0) + size;
+    e.lastSeen = now;
+    inv[svc.id] = e;
+    return inv;
+  });
+}
+
+// ── Large text pastes (TRUS-2698) ──
+// content.js reports a text paste of 1,000+ characters on an AI chat app as a
+// size band only (veryLarge = 10,000+). The text and its exact length never
+// reach here.
+function recordLargePaste(svc, veryLarge) {
+  const now = Date.now();
+  return updateShadow((inv) => {
+    const e = inv[svc.id] || { id: svc.id, service: svc.service, category: svc.category, hits: 0, firstSeen: now, pages: {} };
+    e.largePastes = (e.largePastes || 0) + 1;
+    if (veryLarge) e.veryLargePastes = (e.veryLargePastes || 0) + 1;
     e.lastSeen = now;
     inv[svc.id] = e;
     return inv;
