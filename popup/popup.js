@@ -218,7 +218,8 @@ function renderShadow(inv) {
       `<div class="sa-item">` +
         `<div><div class="sa-name">${s.service}</div>` +
         `<div class="sa-cat">${s.category} · ${pages} page${pages === 1 ? "" : "s"}${active}${files} · ${timeAgo(s.lastSeen)}</div></div>` +
-        `<div class="sa-hits">${s.hits}×</div>` +
+        // An entry can come from active time or files alone (TRUS-2698): no "0×".
+        `<div class="sa-hits">${s.hits ? `${s.hits}×` : ""}</div>` +
       `</div>`
     );
   }).join("");
