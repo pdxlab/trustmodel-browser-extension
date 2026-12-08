@@ -216,10 +216,12 @@ function renderShadow(inv) {
     const files = nFiles > 0 ? ` · ${nFiles} file${nFiles === 1 ? "" : "s"} attached` : "";
     const nPastes = s.largePastes || 0;
     const pastes = nPastes > 0 ? ` · ${nPastes} large paste${nPastes === 1 ? "" : "s"}` : "";
+    const nTokens = s.estimatedTokens || 0;
+    const tokens = nTokens > 0 ? ` · ~${nTokens.toLocaleString("en-US")} tokens sent` : "";
     return (
       `<div class="sa-item">` +
         `<div><div class="sa-name">${s.service}</div>` +
-        `<div class="sa-cat">${s.category} · ${pages} page${pages === 1 ? "" : "s"}${active}${files}${pastes} · ${timeAgo(s.lastSeen)}</div></div>` +
+        `<div class="sa-cat">${s.category} · ${pages} page${pages === 1 ? "" : "s"}${active}${files}${pastes}${tokens} · ${timeAgo(s.lastSeen)}</div></div>` +
         // An entry can come from active time or files alone (TRUS-2698): no "0×".
         `<div class="sa-hits">${s.hits ? `${s.hits}×` : ""}</div>` +
       `</div>`
@@ -267,6 +269,11 @@ function renderWorkspace(enr) {
       `<h3>Workspace</h3>` +
       `<div class="ws-connected">✓ Reporting to <span class="org">${org}</span>${who}</div>` +
       `<div class="ws-sub">Your AI usage is shared with your organization's TrustModel console.</div>` +
+      // TRUS-2698: say so whenever the organization has detailed monitoring on.
+      (enr.detailedMonitoring
+        ? `<div class="ws-detailed" id="ws-detailed">Your organization has turned on detailed monitoring: the names of files you attach ` +
+          `to AI apps and the estimated size (in tokens) of what you send to them are reported. Your prompts are never stored or sent; only their length is measured, on this device.</div>`
+        : "") +
       `<div class="ws-row">` +
         `<button class="ws-btn" id="ws-report">Report now</button>` +
         (enr.managed ? "" : `<button class="ws-btn secondary" id="ws-disc">Disconnect</button>`) +
@@ -293,7 +300,8 @@ function renderWorkspace(enr) {
     `<h3>Workspace</h3>` +
     connectFormHtml(
       "Invited by your employer? Paste the code from your invite email to connect &mdash; " +
-      "your AI usage is then shared with your organization. Nothing is sent until you connect.",
+      "your AI usage is then shared with your organization (with detailed monitoring, which your " +
+      "organization can turn on, also the names of files you attach to AI apps). Nothing is sent until you connect.",
     );
   wireConnectForm();
 }

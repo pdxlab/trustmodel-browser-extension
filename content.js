@@ -168,31 +168,50 @@
 // ── Files attached on AI chat apps (TRUS-2698) ──
 // Runs only on pages the background classifies as an AI chat app (the same
 // list as active time). Counts the files the user picks, drags in or pastes,
-// and their total size. File names, types and contents are never read or sent.
+// with their total size; with detailed monitoring on, also each file's name
+// (never a path) and size. File types and contents are never read or sent.
 // A text paste of 1,000+ characters is counted too, by size band only
 // (1,000+ or 10,000+): its length is read to pick the band, then discarded;
 // the text itself is never stored or sent.
+// Detailed monitoring (only when the organization turned it on): when the user
+// sends a message (Enter in the message box, or a Send button), the length of
+// the message box's text is passed on, to estimate the tokens sent. The text
+// itself is never stored or sent.
 (function () {
   const LARGE_PASTE = 1000; // characters
   const VERY_LARGE_PASTE = 10000;
+  const MAX_NAMES = 100;
+  const SAME_SEND_MS = 1000; // an Enter and the Send click it triggers are one send
+  const RECHECK_MS = 30000;
   chrome.runtime.sendMessage({ action: 'isAIApp' }, (resp) => {
     if (chrome.runtime.lastError || !resp || !resp.aiApp) return;
+    let detailed = resp.detailed === true;
+    const baseName = (name) => String(name || '').split(/[\\/]/).pop().trim().slice(0, 255);
     const report = (files) => {
       if (!files || !files.length) return;
       let bytes = 0;
-      for (const f of files) bytes += f.size || 0;
-      chrome.runtime.sendMessage({ action: 'filesAttached', count: files.length, bytes });
+      const named = [];
+      for (const f of files) {
+        bytes += f.size || 0;
+        // Names only with detailed monitoring on (the background checks again).
+        if (detailed && named.length < MAX_NAMES) named.push({ name: baseName(f.name), size: f.size || 0 });
+      }
+      chrome.runtime.sendMessage({ action: 'filesAttached', count: files.length, bytes, files: named });
+      recheck();
     };
     const isFileInput = (el) => el instanceof HTMLInputElement && el.type === 'file';
+    // Only what the user did counts: events a page script dispatches itself
+    // (isTrusted false) could inflate its own counts, so they're ignored.
     document.addEventListener('change', (e) => {
-      if (isFileInput(e.target)) report(e.target.files);
+      if (e.isTrusted && isFileInput(e.target)) report(e.target.files);
     }, true);
     document.addEventListener('drop', (e) => {
       // A drop onto a file input also fires its change event: counted there.
-      if (isFileInput(e.target)) return;
+      if (!e.isTrusted || isFileInput(e.target)) return;
       report(e.dataTransfer && e.dataTransfer.files);
     }, true);
     document.addEventListener('paste', (e) => {
+      if (!e.isTrusted) return;
       const cd = e.clipboardData;
       if (!cd) return;
       if (cd.files && cd.files.length) {
@@ -203,6 +222,61 @@
       if (length >= LARGE_PASTE) {
         chrome.runtime.sendMessage({ action: 'largePaste', veryLarge: length >= VERY_LARGE_PASTE });
       }
+    }, true);
+
+    // ── Detailed monitoring: the size of each message sent ──
+    // Chat apps' message boxes are textareas or contenteditable; one-line text
+    // inputs (search, rename a chat) are not messages.
+    const isBox = (el) => !!el && (el instanceof HTMLTextAreaElement || el.isContentEditable === true);
+    const editingHost = (el) => {
+      let h = el;
+      while (h.parentElement && h.parentElement.isContentEditable) h = h.parentElement;
+      return h;
+    };
+    // Only the length leaves this function.
+    const lengthOf = (el) => {
+      const text = el.isContentEditable ? editingHost(el).innerText : el.value;
+      return String(text || '').trim().length;
+    };
+    let box = null; // the message box last focused
+    let checkedAt = Date.now();
+    const recheck = () => {
+      // Detailed monitoring may have been turned on or off since the page loaded.
+      if (Date.now() - checkedAt < RECHECK_MS) return;
+      checkedAt = Date.now();
+      chrome.runtime.sendMessage({ action: 'isAIApp' }, (r) => {
+        if (!chrome.runtime.lastError && r) detailed = r.detailed === true;
+      });
+    };
+    let lastSend = 0;
+    const sent = (el) => {
+      if (!detailed || !isBox(el) || !el.isConnected) return;
+      const chars = lengthOf(el);
+      if (!chars) return;
+      const now = Date.now();
+      if (now - lastSend < SAME_SEND_MS) return;
+      lastSend = now;
+      chrome.runtime.sendMessage({ action: 'promptSent', chars });
+    };
+    document.addEventListener('focusin', (e) => {
+      if (!isBox(e.target)) return;
+      box = e.target;
+      recheck();
+    }, true);
+    document.addEventListener('keydown', (e) => {
+      if (!e.isTrusted) return;
+      if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      if (isBox(e.target)) sent(e.target);
+    }, true);
+    // Only a button labelled Send/Submit: any other submit button (Save, Rename)
+    // is not sending the message box.
+    const SEND_LABEL = /send|submit/i;
+    document.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
+      const b = e.target instanceof Element ? e.target.closest('button, [role="button"], input[type="submit"]') : null;
+      if (!b) return;
+      const label = ['aria-label', 'title', 'data-testid', 'id'].map((a) => b.getAttribute(a) || '').join(' ');
+      if (SEND_LABEL.test(label)) sent(box);
     }, true);
   });
 })();
