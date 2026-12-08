@@ -198,15 +198,18 @@
       chrome.runtime.sendMessage({ action: 'filesAttached', count: files.length, bytes, files: named });
     };
     const isFileInput = (el) => el instanceof HTMLInputElement && el.type === 'file';
+    // Only what the user did counts: events a page script dispatches itself
+    // (isTrusted false) could inflate its own counts, so they're ignored.
     document.addEventListener('change', (e) => {
-      if (isFileInput(e.target)) report(e.target.files);
+      if (e.isTrusted && isFileInput(e.target)) report(e.target.files);
     }, true);
     document.addEventListener('drop', (e) => {
       // A drop onto a file input also fires its change event: counted there.
-      if (isFileInput(e.target)) return;
+      if (!e.isTrusted || isFileInput(e.target)) return;
       report(e.dataTransfer && e.dataTransfer.files);
     }, true);
     document.addEventListener('paste', (e) => {
+      if (!e.isTrusted) return;
       const cd = e.clipboardData;
       if (!cd) return;
       if (cd.files && cd.files.length) {
@@ -220,11 +223,9 @@
     }, true);
 
     // ── Detailed monitoring: the size of each message sent ──
-    const isBox = (el) => !!el && (
-      el instanceof HTMLTextAreaElement
-      || (el instanceof HTMLInputElement && el.type === 'text')
-      || el.isContentEditable === true
-    );
+    // Chat apps' message boxes are textareas or contenteditable; one-line text
+    // inputs (search, rename a chat) are not messages.
+    const isBox = (el) => !!el && (el instanceof HTMLTextAreaElement || el.isContentEditable === true);
     const editingHost = (el) => {
       let h = el;
       while (h.parentElement && h.parentElement.isContentEditable) h = h.parentElement;
@@ -261,15 +262,19 @@
       recheck();
     }, true);
     document.addEventListener('keydown', (e) => {
+      if (!e.isTrusted) return;
       if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
       if (isBox(e.target)) sent(e.target);
     }, true);
+    // Only a button labelled Send/Submit: any other submit button (Save, Rename)
+    // is not sending the message box.
     const SEND_LABEL = /send|submit/i;
     document.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
       const b = e.target instanceof Element ? e.target.closest('button, [role="button"], input[type="submit"]') : null;
       if (!b) return;
       const label = ['aria-label', 'title', 'data-testid', 'id'].map((a) => b.getAttribute(a) || '').join(' ');
-      if (SEND_LABEL.test(label) || b.getAttribute('type') === 'submit') sent(box);
+      if (SEND_LABEL.test(label)) sent(box);
     }, true);
   });
 })();
