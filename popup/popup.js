@@ -268,11 +268,11 @@ function renderWorkspace(enr) {
     el.innerHTML =
       `<h3>Workspace</h3>` +
       `<div class="ws-connected">✓ Reporting to <span class="org">${org}</span>${who}</div>` +
-      `<div class="ws-sub">Your AI usage, including the names of files you attach to AI apps, is shared with your organization's TrustModel console.</div>` +
+      `<div class="ws-sub">Your AI usage is shared with your organization's TrustModel console.</div>` +
       // TRUS-2698: say so whenever the organization has detailed monitoring on.
       (enr.detailedMonitoring
-        ? `<div class="ws-detailed" id="ws-detailed">Your organization has turned on detailed monitoring: the estimated size ` +
-          `(in tokens) of what you send to AI apps is reported. Your prompts are never stored or sent; only their length is measured, on this device.</div>`
+        ? `<div class="ws-detailed" id="ws-detailed">Your organization has turned on detailed monitoring: the names of files you attach ` +
+          `to AI apps and the estimated size (in tokens) of what you send to them are reported. Your prompts are never stored or sent; only their length is measured, on this device.</div>`
         : "") +
       `<div class="ws-row">` +
         `<button class="ws-btn" id="ws-report">Report now</button>` +
@@ -300,8 +300,8 @@ function renderWorkspace(enr) {
     `<h3>Workspace</h3>` +
     connectFormHtml(
       "Invited by your employer? Paste the code from your invite email to connect &mdash; " +
-      "your AI usage, including the names of files you attach to AI apps, is then shared with your " +
-      "organization. Nothing is sent until you connect.",
+      "your AI usage is then shared with your organization (with detailed monitoring, which your " +
+      "organization can turn on, also the names of files you attach to AI apps). Nothing is sent until you connect.",
     );
   wireConnectForm();
 }
