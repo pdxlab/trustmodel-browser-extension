@@ -168,8 +168,8 @@
 // ── Files attached on AI chat apps (TRUS-2698) ──
 // Runs only on pages the background classifies as an AI chat app (the same
 // list as active time). Counts the files the user picks, drags in or pastes,
-// with their total size, and passes on each file's name (never a path) and
-// size. File types and contents are never read or sent.
+// with their total size; with detailed monitoring on, also each file's name
+// (never a path) and size. File types and contents are never read or sent.
 // A text paste of 1,000+ characters is counted too, by size band only
 // (1,000+ or 10,000+): its length is read to pick the band, then discarded;
 // the text itself is never stored or sent.
@@ -193,9 +193,11 @@
       const named = [];
       for (const f of files) {
         bytes += f.size || 0;
-        if (named.length < MAX_NAMES) named.push({ name: baseName(f.name), size: f.size || 0 });
+        // Names only with detailed monitoring on (the background checks again).
+        if (detailed && named.length < MAX_NAMES) named.push({ name: baseName(f.name), size: f.size || 0 });
       }
       chrome.runtime.sendMessage({ action: 'filesAttached', count: files.length, bytes, files: named });
+      recheck();
     };
     const isFileInput = (el) => el instanceof HTMLInputElement && el.type === 'file';
     // Only what the user did counts: events a page script dispatches itself

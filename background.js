@@ -244,10 +244,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return true;
     }
     if (request.action === "filesAttached" && svc) {
-      // File names only while connected: they're kept to be reported, and
-      // never to an organization this browser wasn't connected to yet.
+      // File names only while connected and with detailed monitoring on (an
+      // organization setting): they're kept to be reported, never to an
+      // organization this browser wasn't connected to yet, and not at all
+      // unless the organization turned it on (a name can carry personal data).
       getEnrollment((enr) => {
-        const names = isReporting(enr) ? request.files : null;
+        const names = isReporting(enr) && enr.detailedMonitoring === true ? request.files : null;
         recordFilesAttached(svc, request.count, request.bytes, names).then(() => sendResponse({ ok: true }));
       });
       return true;
