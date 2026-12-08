@@ -65,7 +65,7 @@ function disconnect(cb) {
   );
 }
 
-// Connected and reporting: file names are only kept then (TRUS-2698).
+// Connected and reporting (TRUS-2698); file names also need detailed monitoring.
 function isReporting(enr) {
   return !!(enr && enr.ingestToken && !enr.needsReconnect);
 }
@@ -76,14 +76,18 @@ function detailedMonitoringOn(cb) {
 }
 
 // Record what the server said about detailed monitoring, on the enrollment it
-// was said for: one disconnected (or replaced) meanwhile is left alone.
+// was said for: one disconnected (or replaced) meanwhile is left alone. Turned
+// off: the file names not yet reported are dropped too.
 function rememberDetailed(sentWith, on, cb) {
   getEnrollment((cur) => {
     if (!cur || cur.ingestToken !== sentWith.ingestToken || !!cur.detailedMonitoring === on) {
       cb && cb();
       return;
     }
-    saveEnrollment({ ...cur, detailedMonitoring: on }, () => cb && cb());
+    saveEnrollment({ ...cur, detailedMonitoring: on }, () => {
+      if (on) return cb && cb();
+      forgetPendingFileNames().catch(() => {}).then(() => cb && cb());
+    });
   });
 }
 

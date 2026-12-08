@@ -136,8 +136,9 @@ function recordActiveTime(svc, seconds) {
 // content.js reports how many files the user picked, dragged in or pasted on an
 // AI chat app, their total size, and each file's name and size; never types or
 // contents. The page is classified here from the sender, never from what the
-// page claims. Names are kept only while connected to a workspace (the caller
-// passes none otherwise), in a short per-app queue until a report carries them.
+// page claims. Names are kept only while connected and with detailed
+// monitoring on (the caller passes none otherwise), in a short per-app queue
+// until a report carries them.
 const MAX_FILES_PER_ATTACH = 100;
 const MAX_BYTES_PER_ATTACH = 2 ** 33; // 8 GiB
 const MAX_FILE_NAME = 255;
@@ -216,6 +217,16 @@ function forgetDetailedUsage() {
       delete e.files;
       delete e.estimatedTokens;
     }
+    return inv;
+  });
+}
+
+// When the organization turns detailed monitoring off: the file names not yet
+// reported are dropped (the count and size stay; fileSeq stays, so the next
+// names, if it's turned on again, are still new to the watermark).
+function forgetPendingFileNames() {
+  return updateShadow((inv) => {
+    for (const e of Object.values(inv)) delete e.files;
     return inv;
   });
 }
