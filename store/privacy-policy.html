@@ -19,7 +19,7 @@
   <h1>Privacy Policy — TrustModel Safety Check</h1>
   <div class="date">Chrome Extension · Last updated: December 2026</div>
 
-  <div class="box"><b>Short version:</b> to show a TrustScore, the extension sends TrustModel the domain of each public website you visit (for example <code>slack.com</code>, never <code>acme.slack.com</code> or the page address). It also keeps a list, on your device, of the AI services your browser calls and how long you actively use AI chat apps; that list leaves your device only if you connect the extension to your organization's workspace. It never reads the content of pages, requests, prompts or messages, and we never sell your data.</div>
+  <div class="box"><b>Short version:</b> to show a TrustScore, the extension sends TrustModel the domain of each public website you visit (for example <code>slack.com</code>, never <code>acme.slack.com</code> or the page address). It also keeps a list, on your device, of the AI services your browser calls, how long you actively use AI chat apps and how many files you attach to them; that list leaves your device only if you connect the extension to your organization's workspace. It never reads the content of pages, requests, prompts or messages, and we never sell your data.</div>
 
   <h2>What the extension does</h2>
   <p>TrustModel Safety Check shows an independent TrustScore for the websites you visit, and detects when your browser calls known external AI services (for example OpenAI, Anthropic, Google Gemini, Microsoft and GitHub Copilot), so you, and your organization's IT if you connect a workspace, can see "Shadow AI" usage.</p>
@@ -42,11 +42,12 @@
     <li>Each API call (fetch, XHR or WebSocket) to one of those services counts once. Page loads, images, scripts, stylesheets and tracking beacons are not counted.</li>
     <li>For each service it records, on your device: the service, the origin of each page that called it (for example <code>https://intranet.example.com</code>), the number of calls and when they happened. It does not read the content of requests or responses (prompts, messages, files). No other requests are observed, and nothing is modified or blocked.</li>
     <li>It also counts your active time on AI chat apps (ChatGPT, Claude, Gemini, Google AI Studio, Grok, Perplexity, DeepSeek, Microsoft Copilot, Character.AI and Poe). Once a minute it checks whether one of those apps is the tab in front of you in the Chrome window you're using and whether you've used your computer in the last minute; if both, that minute counts for the app. Only the service and the number of seconds are kept, not the page address or anything you do on it. Time with the app open in the background, or while you're away, isn't counted.</li>
+    <li>On those AI chat apps it also counts the files you attach, by choosing them, dragging them onto the page or pasting them: the number of files and their total size. It never reads file names, types or contents, and it can't tell whether a file you attached was then sent.</li>
     <li>Unless you connect a workspace, this list never leaves your device. You can clear it at any time from the popup.</li>
   </ul>
 
   <h2>Connected mode (only if you or your organization connect it)</h2>
-  <p>You can connect the extension to your organization's TrustModel workspace by entering an invite code, or your organization can connect it through managed-device policy. When connected, right after you connect, every 15 minutes, and when you click "Report now", the extension sends your organization's workspace, for each AI service: its host name (for example <code>chatgpt.com</code>), the number of calls and the seconds of active time since the last report, and the time. The report is attributed to the work email or identifier your organization set up. The page origins in the local list are not sent.</p>
+  <p>You can connect the extension to your organization's TrustModel workspace by entering an invite code, or your organization can connect it through managed-device policy. When connected, right after you connect, every 15 minutes, and when you click "Report now", the extension sends your organization's workspace, for each AI service: its host name (for example <code>chatgpt.com</code>), the number of calls, the seconds of active time, and the number and total size of files attached since the last report, and the time. The report is attributed to the work email or identifier your organization set up. The page origins in the local list are not sent.</p>
   <p>You can disconnect at any time from the popup; managed deployments follow your organization's policy. If your organization stops accepting reports from the extension, reporting stops and the popup says so.</p>
 
   <h2>What is stored on your device</h2>
@@ -55,7 +56,7 @@
     <li>Cached TrustScores, by domain. They expire after 6 hours ("no score yet" after 10 minutes), and expired entries are removed regularly.</li>
     <li>The score shown for each open tab, removed when the tab moves to another page or closes.</li>
     <li>Where you placed the on-page badge.</li>
-    <li>Your workspace connection, if you connect one (the organization, your email, an access token, and how many calls and how much active time have already been reported).</li>
+    <li>Your workspace connection, if you connect one (the organization, your email, an access token, and how many calls, how much active time and how many files have already been reported).</li>
   </ul>
 
   <h2>Permissions and why they're needed</h2>
@@ -66,7 +67,7 @@
     <li><code>idle</code>: whether you've used your computer in the last minute, so time with an AI app open while you're away isn't counted. Chrome tells the extension only "active", "idle" or "locked", nothing about what you were doing.</li>
     <li><code>webRequest</code>: to notice calls to the listed AI services. It never modifies or blocks requests.</li>
     <li>Access to all websites (http, https and secure WebSockets): Chrome only lets an extension see a call to an AI service if it can also access the page that made the call, so this is what lets the extension notice AI features built into other sites. The extension observes only requests to the listed AI services. Chrome describes this as "Read and change all your data on all websites", the same warning the on-page badge already required.</li>
-    <li>On-page badge on all websites: shows the site's TrustScore. It reads only the page's address, which stays inside the extension; only the domain is sent for the lookup.</li>
+    <li>On-page badge on all websites: shows the site's TrustScore. It reads the page's address, which stays inside the extension; only the domain is sent for the lookup. On AI chat apps only, it also notices when you attach files and passes on their number and total size, never names, types or contents.</li>
   </ul>
 
   <h2>Data sharing &amp; sale</h2>

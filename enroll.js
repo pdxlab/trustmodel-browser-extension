@@ -16,9 +16,9 @@
 
 const DEFAULT_API_BASE = "https://api.trustmodel.ai";
 const ENROLL_KEY = "tmEnroll"; // { ingestToken, apiBase, email, org, orgName, needsReconnect }
-// The watermark: { [serviceId]: { hits, activeSeconds, firstSeen } } — what has
-// been reported so far for that inventory entry. Older versions stored a bare
-// number (hits only).
+// The watermark: { [serviceId]: { hits, activeSeconds, filesAttached,
+// bytesAttached, firstSeen } } — what has been reported so far for that
+// inventory entry. Older versions stored a bare number (hits only).
 const SENT_KEY = "shadowAISent";
 
 // Canonical destination host per AI service, chosen to match the backend
@@ -134,15 +134,16 @@ function reportedSoFar(prev, e) {
   return prev && prev.firstSeen === e.firstSeen ? prev.hits : 0;
 }
 
-// The active seconds already reported (TRUS-2698). Watermarks from before
-// active time existed hold none, so all of it is new.
-function activeReportedSoFar(prev, e) {
-  return prev && typeof prev === "object" && prev.firstSeen === e.firstSeen ? prev.activeSeconds || 0 : 0;
+// How much of a counter (activeSeconds, filesAttached, bytesAttached;
+// TRUS-2698) was already reported. Watermarks from before a counter existed
+// hold none of it, so all of it is new.
+function counterReportedSoFar(prev, e, key) {
+  return prev && typeof prev === "object" && prev.firstSeen === e.firstSeen ? prev[key] || 0 : 0;
 }
 
-// Send the hit-count and active-time DELTA per AI host since the last successful
-// report, so the backend (which sums) never double-counts. A report may carry
-// active time and no new calls (count 0). The watermark only advances on a
+// Send the DELTA per AI host since the last successful report (calls, active
+// time, files attached and their bytes), so the backend (which sums) never
+// double-counts. A report may carry no new calls (count 0). The watermark only advances on a
 // 2xx, so a failed/queued send is retried whole next time.
 function transmitNow(cb) {
   getEnrollment((enr) => {
@@ -164,11 +165,22 @@ function transmitNow(cb) {
       for (const e of Object.values(inv)) {
         const host = REPORT_HOST[e.id];
         if (!host) continue;
-        const delta = Math.max(0, (e.hits || 0) - reportedSoFar(sent[e.id], e));
-        const activeDelta = Math.max(0, (e.activeSeconds || 0) - activeReportedSoFar(sent[e.id], e));
-        if (delta > 0 || activeDelta > 0) {
-          observations.push({ host, observed_at: now, count: delta, active_seconds: activeDelta });
-          nextSent[e.id] = { hits: e.hits || 0, activeSeconds: e.activeSeconds || 0, firstSeen: e.firstSeen };
+        const prev = sent[e.id];
+        const delta = Math.max(0, (e.hits || 0) - reportedSoFar(prev, e));
+        const more = (key) => Math.max(0, (e[key] || 0) - counterReportedSoFar(prev, e, key));
+        const activeDelta = more("activeSeconds");
+        const filesDelta = more("filesAttached");
+        const bytesDelta = more("bytesAttached");
+        if (delta > 0 || activeDelta > 0 || filesDelta > 0) {
+          observations.push({
+            host, observed_at: now, count: delta, active_seconds: activeDelta,
+            files_attached: filesDelta, bytes_out: bytesDelta,
+          });
+          nextSent[e.id] = {
+            hits: e.hits || 0, activeSeconds: e.activeSeconds || 0,
+            filesAttached: e.filesAttached || 0, bytesAttached: e.bytesAttached || 0,
+            firstSeen: e.firstSeen,
+          };
         }
       }
       if (observations.length === 0) {

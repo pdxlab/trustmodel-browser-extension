@@ -233,6 +233,17 @@ chrome.webRequest.onBeforeRequest.addListener(
 // ── Message handler for popup ──
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  // Files attached on AI chat apps (TRUS-2698). The page is classified from the
+  // sending tab's URL, so a page can't claim to be an AI app.
+  if (request.action === "isAIApp" || request.action === "filesAttached") {
+    const svc = sender && sender.tab ? classifyAIApp(sender.url || sender.tab.url || "") : null;
+    if (request.action === "filesAttached" && svc) {
+      recordFilesAttached(svc, request.count, request.bytes).then(() => sendResponse({ ok: true }));
+      return true;
+    }
+    sendResponse({ aiApp: !!svc, ok: false });
+    return false;
+  }
   if (request.action === "getScore") {
     const tabId = sender && sender.tab && sender.tab.id;
     const nav = tabNav[tabId];
