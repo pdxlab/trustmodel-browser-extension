@@ -12,28 +12,32 @@
  */
 
 // ── Curated AI endpoints. Keep in sync with AI_HTTP_PATTERNS below ──
-// Each entry: { id, service, category, host } where host is tested against the
-// request hostname. Match patterns (for the webRequest filter) are derived below.
+// Each entry: { id, service, category, host, app? } where host is tested against
+// the request hostname. Match patterns (for the webRequest filter) are derived
+// below. `app` is the chat web app's own hostname (TRUS-2698): time with that
+// tab in front of the user counts as active time on the service. Services with
+// no `app` (APIs) never get active time, and the company's other sites (blog,
+// docs, API console) don't count.
 const AI_SERVICES = [
-  { id: "openai",      service: "OpenAI / ChatGPT",   category: "LLM API / chat", host: /(^|\.)openai\.com$|^chatgpt\.com$/ },
+  { id: "openai",      service: "OpenAI / ChatGPT",   category: "LLM API / chat", host: /(^|\.)openai\.com$|^chatgpt\.com$/, app: /^chatgpt\.com$|^chat\.openai\.com$/ },
   { id: "azure-openai",service: "Azure OpenAI",        category: "LLM API",        host: /\.openai\.azure\.com$/ },
-  { id: "anthropic",   service: "Anthropic / Claude",  category: "LLM API / chat", host: /(^|\.)anthropic\.com$|^claude\.ai$/ },
-  { id: "google-ai",   service: "Google Gemini / Vertex", category: "LLM API / chat", host: /^generativelanguage\.googleapis\.com$|^aiplatform\.googleapis\.com$|^gemini\.google\.com$|^aistudio\.google\.com$/ },
-  { id: "xai",         service: "xAI / Grok",          category: "LLM API / chat", host: /(^|\.)x\.ai$|^grok\.com$/ },
+  { id: "anthropic",   service: "Anthropic / Claude",  category: "LLM API / chat", host: /(^|\.)anthropic\.com$|^claude\.ai$/, app: /^claude\.ai$/ },
+  { id: "google-ai",   service: "Google Gemini / Vertex", category: "LLM API / chat", host: /^generativelanguage\.googleapis\.com$|^aiplatform\.googleapis\.com$|^gemini\.google\.com$|^aistudio\.google\.com$/, app: /^gemini\.google\.com$|^aistudio\.google\.com$/ },
+  { id: "xai",         service: "xAI / Grok",          category: "LLM API / chat", host: /(^|\.)x\.ai$|^grok\.com$/, app: /^grok\.com$/ },
   { id: "mistral",     service: "Mistral",             category: "LLM API",        host: /^api\.mistral\.ai$/ },
   { id: "cohere",      service: "Cohere",              category: "LLM API",        host: /^api\.cohere\.(ai|com)$/ },
-  { id: "perplexity",  service: "Perplexity",          category: "AI search",      host: /(^|\.)perplexity\.ai$/ },
-  { id: "deepseek",    service: "DeepSeek",            category: "LLM API / chat", host: /(^|\.)deepseek\.com$/ },
+  { id: "perplexity",  service: "Perplexity",          category: "AI search",      host: /(^|\.)perplexity\.ai$/, app: /^perplexity\.ai$/ },
+  { id: "deepseek",    service: "DeepSeek",            category: "LLM API / chat", host: /(^|\.)deepseek\.com$/, app: /^chat\.deepseek\.com$/ },
   { id: "huggingface", service: "Hugging Face",        category: "Model host",     host: /(^|\.)huggingface\.co$/ },
   { id: "replicate",   service: "Replicate",           category: "Model host",     host: /^api\.replicate\.com$/ },
   { id: "together",    service: "Together AI",         category: "LLM API",        host: /^api\.together\.(xyz|ai)$/ },
   { id: "groq",        service: "Groq",                category: "LLM API",        host: /^api\.groq\.com$/ },
   { id: "copilot",     service: "GitHub Copilot",      category: "Coding AI",      host: /\.githubcopilot\.com$/ },
-  { id: "ms-copilot",  service: "Microsoft Copilot",   category: "Assistant",      host: /^copilot\.microsoft\.com$/ },
+  { id: "ms-copilot",  service: "Microsoft Copilot",   category: "Assistant",      host: /^copilot\.microsoft\.com$/, app: /^copilot\.microsoft\.com$/ },
   { id: "elevenlabs",  service: "ElevenLabs",          category: "Voice AI",       host: /^api\.elevenlabs\.io$/ },
   { id: "stability",   service: "Stability AI",        category: "Image AI",       host: /^api\.stability\.ai$/ },
-  { id: "character",   service: "Character.AI",        category: "Companion AI",   host: /(^|\.)character\.ai$/ },
-  { id: "poe",         service: "Poe",                 category: "Chat aggregator",host: /(^|\.)poe\.com$/ },
+  { id: "character",   service: "Character.AI",        category: "Companion AI",   host: /(^|\.)character\.ai$/, app: /^character\.ai$/ },
+  { id: "poe",         service: "Poe",                 category: "Chat aggregator",host: /(^|\.)poe\.com$/, app: /^poe\.com$/ },
 ];
 
 // The webRequest filter: the only requests the extension observes. The manifest
@@ -67,7 +71,7 @@ function pageOriginOf(initiator, documentUrl) {
 }
 
 // ── Local Shadow-AI inventory in chrome.storage.local ──
-// Shape: { [serviceId]: { id, service, category, hits, firstSeen, lastSeen, pages: {origin: count} } }
+// Shape: { [serviceId]: { id, service, category, hits, activeSeconds, firstSeen, lastSeen, pages: {origin: count} } }
 const SHADOW_KEY = "shadowAI";
 
 // Every read-modify-write of the inventory runs one at a time (TRUS-2621).
@@ -97,6 +101,50 @@ function recordDetection(url, initiator, documentUrl) {
     if (origin && origin !== "unknown") e.pages[origin] = (e.pages[origin] || 0) + 1;
     inv[svc.id] = e;
     return inv;
+  });
+}
+
+// ── Active time (TRUS-2698) ──
+// A request count says how chatty an app's page is, not how much it was used: a
+// Gemini tab left open makes hundreds of background calls. Once a minute, if
+// the user wasn't idle and the focused window's active tab is an AI app, that
+// minute counts towards the app. Only the service and the seconds are kept.
+const ACTIVE_TICK_SECONDS = 60;
+
+function classifyAIApp(url) {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    for (const s of AI_SERVICES) if (s.app && s.app.test(host)) return s;
+  } catch {}
+  return null;
+}
+
+function recordActiveTime(svc, seconds) {
+  const now = Date.now();
+  return updateShadow((inv) => {
+    const e = inv[svc.id] || { id: svc.id, service: svc.service, category: svc.category, hits: 0, firstSeen: now, pages: {} };
+    e.activeSeconds = (e.activeSeconds || 0) + seconds;
+    e.lastSeen = now;
+    inv[svc.id] = e;
+    return inv;
+  });
+}
+
+// Called by the "tm-active" alarm. Calls back with the service it counted the
+// minute for, or null.
+function tickActiveTime(cb) {
+  const done = (svc) => cb && cb(svc ? svc.id : null);
+  chrome.idle.queryState(ACTIVE_TICK_SECONDS, (state) => {
+    if (state !== "active") return done(null); // idle or screen locked
+    chrome.windows.getLastFocused({}, (win) => {
+      // Chrome isn't the app the user is in: nothing in it is in front of them.
+      if (chrome.runtime.lastError || !win || !win.focused) return done(null);
+      chrome.tabs.query({ active: true, windowId: win.id }, (tabs) => {
+        const svc = classifyAIApp((tabs && tabs[0] && tabs[0].url) || "");
+        if (!svc) return done(null);
+        recordActiveTime(svc, ACTIVE_TICK_SECONDS).then(() => done(svc));
+      });
+    });
   });
 }
 

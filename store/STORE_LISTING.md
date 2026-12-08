@@ -57,7 +57,8 @@ Show independent trust ratings (TrustScore) for the websites the user visits, an
 **Permission justifications**
 - **activeTab** — read the active tab's URL to look up and display its TrustScore.
 - **storage** — store the local Shadow-AI inventory, cached scores (by domain, expiring) and settings on the device.
-- **alarms** — send the workspace report every 15 minutes (only when connected) and remove expired cached scores.
+- **alarms** — send the workspace report every 15 minutes (only when connected), check once a minute whether an AI chat app is in use (active time), and remove expired cached scores.
+- **idle** — count active time on AI chat apps only while the user is at the computer: the once-a-minute check skips a minute when Chrome reports the user idle or the screen locked. Chrome gives only active/idle/locked; no activity details.
 - **webRequest** — observe (never modify or block) requests to a fixed, curated list of known AI-platform endpoints in order to detect Shadow-AI usage.
 - **host permissions (`*://*/*`, `wss://*/*`)** — Chrome reports a request to an extension only when it has access to both the request's host and the page that made it. Access to all sites lets the extension notice calls to the listed AI services made from any page (AI features built into other sites), and `wss://` covers AI WebSocket APIs. The webRequest filter lists only the AI endpoints; no other requests are observed. The install-time warning is unchanged from v2.2.5 ("Read and change all your data on all websites", already required by the content script).
 - **content script on all sites** — inject a small, read-only on-page TrustScore indicator on scored sites; it reads only the page's URL, no page content.
@@ -69,7 +70,7 @@ Show independent trust ratings (TrustScore) for the websites the user visits, an
 - **Data collected — tick these** (Compliance to confirm the category choices):
   - **Web history**: the registrable domain of each public site visited is sent to api.trustmodel.ai for its TrustScore (no subdomain, path, query or cookies).
   - **Personally identifiable information**: the user's email address, only when they submit the rate/verify form, and the work email returned when they connect a workspace.
-  - **User activity** (network monitoring): only when connected to a workspace, per-AI-service call counts and times are sent to the user's organization.
+  - **User activity** (network monitoring): only when connected to a workspace, per-AI-service call counts, active time on AI chat apps (seconds) and times are sent to the user's organization.
 - Not collected: website content, page text, request or prompt contents, keystrokes, location, health, financial, or authentication information.
 
 **Privacy policy URL**
