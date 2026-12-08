@@ -17,7 +17,7 @@
 const DEFAULT_API_BASE = "https://api.trustmodel.ai";
 const ENROLL_KEY = "tmEnroll"; // { ingestToken, apiBase, email, org, orgName, needsReconnect }
 // The watermark: { [serviceId]: { hits, activeSeconds, filesAttached,
-// bytesAttached, firstSeen } } — what has been reported so far for that
+// bytesAttached, largePastes, veryLargePastes, firstSeen } } — what has been reported so far for that
 // inventory entry. Older versions stored a bare number (hits only).
 const SENT_KEY = "shadowAISent";
 
@@ -134,8 +134,8 @@ function reportedSoFar(prev, e) {
   return prev && prev.firstSeen === e.firstSeen ? prev.hits : 0;
 }
 
-// How much of a counter (activeSeconds, filesAttached, bytesAttached;
-// TRUS-2698) was already reported. Watermarks from before a counter existed
+// How much of a counter (activeSeconds, filesAttached, bytesAttached,
+// largePastes, veryLargePastes; TRUS-2698) was already reported. Watermarks from before a counter existed
 // hold none of it, so all of it is new.
 function counterReportedSoFar(prev, e, key) {
   return prev && typeof prev === "object" && prev.firstSeen === e.firstSeen ? prev[key] || 0 : 0;
@@ -171,14 +171,18 @@ function transmitNow(cb) {
         const activeDelta = more("activeSeconds");
         const filesDelta = more("filesAttached");
         const bytesDelta = more("bytesAttached");
-        if (delta > 0 || activeDelta > 0 || filesDelta > 0) {
+        const pastesDelta = more("largePastes");
+        const hugeDelta = more("veryLargePastes");
+        if (delta > 0 || activeDelta > 0 || filesDelta > 0 || pastesDelta > 0) {
           observations.push({
             host, observed_at: now, count: delta, active_seconds: activeDelta,
             files_attached: filesDelta, bytes_out: bytesDelta,
+            large_pastes: pastesDelta, very_large_pastes: hugeDelta,
           });
           nextSent[e.id] = {
             hits: e.hits || 0, activeSeconds: e.activeSeconds || 0,
             filesAttached: e.filesAttached || 0, bytesAttached: e.bytesAttached || 0,
+            largePastes: e.largePastes || 0, veryLargePastes: e.veryLargePastes || 0,
             firstSeen: e.firstSeen,
           };
         }
