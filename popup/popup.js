@@ -272,7 +272,7 @@ function renderWorkspace(enr) {
       // TRUS-2698: say so whenever the organization has detailed monitoring on.
       (enr.detailedMonitoring
         ? `<div class="ws-detailed" id="ws-detailed">Your organization has turned on detailed monitoring: the estimated size ` +
-          `(in tokens) of what you send to AI apps is reported. Your prompts are never read or sent.</div>`
+          `(in tokens) of what you send to AI apps is reported. Your prompts are never stored or sent; only their length is measured, on this device.</div>`
         : "") +
       `<div class="ws-row">` +
         `<button class="ws-btn" id="ws-report">Report now</button>` +

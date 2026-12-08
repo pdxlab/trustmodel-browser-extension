@@ -271,8 +271,11 @@ function transmitOnce(cb) {
           if (!r.ok) throw new Error(`ingest ${r.status}`);
           let reply = null;
           try { reply = await r.json(); } catch {}
+          // This runs in a storage callback, outside the fetch chain: a failure
+          // to forget the sent names must still answer cb, or every report
+          // queued behind this one waits until the service worker restarts.
           chrome.storage.local.set({ [SENT_KEY]: nextSent }, () =>
-            forgetReportedFiles(nextSent).then(() =>
+            forgetReportedFiles(nextSent).catch(() => {}).then(() =>
               rememberDetailed(enr, !!(reply && reply.detailed_monitoring === true), () =>
                 cb && cb({ sent: observations.length }),
               ),

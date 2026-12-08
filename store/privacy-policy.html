@@ -69,7 +69,7 @@
     <li><code>idle</code>: whether you've used your computer in the last minute, so time with an AI app open while you're away isn't counted. Chrome tells the extension only "active", "idle" or "locked", nothing about what you were doing.</li>
     <li><code>webRequest</code>: to notice calls to the listed AI services. It never modifies or blocks requests.</li>
     <li>Access to all websites (http, https and secure WebSockets): Chrome only lets an extension see a call to an AI service if it can also access the page that made the call, so this is what lets the extension notice AI features built into other sites. The extension observes only requests to the listed AI services. Chrome describes this as "Read and change all your data on all websites", the same warning the on-page badge already required.</li>
-    <li>On-page badge on all websites: shows the site's TrustScore. It reads only the page's address, which stays inside the extension; only the domain is sent for the lookup.</li>
+    <li>On-page badge on all websites: shows the site's TrustScore. It reads the page's address, which stays inside the extension; only the domain is sent for the lookup. On AI chat apps only, it also notices when you attach files or paste large blocks of text, and passes on the number, total size and, while connected, the names of files, or the size band of a paste, never file types, contents or the pasted text. If your organization turns on detailed monitoring, it also reads the length of each message you send, never the text.</li>
   </ul>
 
   <h2>Data sharing &amp; sale</h2>
