@@ -120,6 +120,14 @@ function buildVerify(name, host, score, verified) {
     </div>`;
 }
 
+// Sites where users publish their own pages under the platform's domain.
+const USER_CONTENT_PLATFORMS = new Set([
+  "github.com", "gitlab.com", "bitbucket.org", "huggingface.co", "google.com",
+  "notion.so", "notion.site", "medium.com", "substack.com", "wordpress.com",
+  "dropbox.com", "box.com", "youtube.com", "reddit.com", "chatgpt.com", "poe.com",
+  "replit.com", "codepen.io", "typeform.com", "linktr.ee", "canva.com",
+]);
+
 function showScore(data, hostname) {
   // Same bands and colours as the toolbar and floating badges (TRUS-2623).
   const color = data.score >= 90 ? "#22c55e" : data.score >= 75 ? "#3b82f6" : data.score >= 65 ? "#a3e635" : data.score >= 50 ? "#f59e0b" : "#ef4444";
@@ -135,10 +143,16 @@ function showScore(data, hostname) {
   };
   const detailUrl = typeUrls[data.type] || "https://trustmodel.ai/leaderboard";
 
+  // Risk reasons come from the API, so they go in as text (escapeHtml), never as HTML.
   let risksHtml = "";
   if (data.riskFindings && data.riskFindings.length) {
-    risksHtml = `<div class="findings"><h3>⚠ Risks</h3>${data.riskFindings.map(r => `<div class="finding risk">• ${r}</div>`).join("")}</div>`;
+    risksHtml = `<div class="findings"><h3>⚠ Risks</h3>${data.riskFindings.map(r => `<div class="finding risk">• ${escapeHtml(String(r))}</div>`).join("")}</div>`;
   }
+  // On a platform where anyone can publish (a repo, a doc, a custom GPT), the
+  // score is the platform's, not the page's (TRUS-2716).
+  const platformNote = USER_CONTENT_PLATFORMS.has(hostname)
+    ? `<div class="disclaimer"><strong>Platform score.</strong> This rates ${escapeHtml(hostname)} as a whole &mdash; not the content its users publish here. Judge this page on its own.</div>`
+    : "";
   let posHtml = "";
   if (data.positiveFindings && data.positiveFindings.length) {
     posHtml = `<div class="findings"><h3>✓ Strengths</h3>${data.positiveFindings.map(p => `<div class="finding positive">• ${p}</div>`).join("")}</div>`;
@@ -166,6 +180,7 @@ function showScore(data, hostname) {
       <span class="tier-badge tm-tier" style="background: ${tierBg}; color: ${tierText};"></span>${data.verified ? `<span class="prelim-badge" style="background:#dcfce7;color:#15803d;">✓ Verified</span>` : `<span class="prelim-badge">Preliminary</span>`}
     </div>
     ${data.verified ? "" : `<div class="disclaimer"><strong>Preliminary score.</strong> An outside-in estimate from public signals (privacy policy, trust center, security, public AI use) &mdash; not a verified TrustModel evaluation. It can change once <span class="tm-name"></span> completes verification. <a href="https://trustmodel.ai/agentcert" target="_blank" style="color:#0891b2;font-weight:600;">How we score 0–100 →</a></div>`}
+    ${platformNote}
     ${risksHtml}
     ${posHtml}
     <div class="cta">
