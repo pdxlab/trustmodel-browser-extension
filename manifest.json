@@ -1,30 +1,33 @@
 {
   "manifest_version": 3,
-  "name": "TrustModel Safety Check",
-  "version": "1.0.0",
-  "description": "See the TrustScore for every AI system as you browse. Independent trust ratings for AI models, enterprise apps, browser extensions, and MCP servers.",
-  "permissions": ["activeTab", "storage"],
-  "host_permissions": [],
+  "name": "TrustModel.ai Safety Checks",
+  "version": "2.2.16",
+  "description": "TrustScores for the AI you use, plus Shadow-AI detection — see which external AI platforms your browser talks to.",
+  "permissions": ["activeTab", "storage", "webRequest", "alarms", "idle"],
+  "host_permissions": ["*://*/*", "wss://*/*"],
+  "storage": {
+    "managed_schema": "schema.json"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [{
+    "js": ["content.js"],
+    "matches": ["<all_urls>"],
+    "run_at": "document_idle"
+  }],
   "action": {
     "default_popup": "popup/popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
   },
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
-      "run_at": "document_idle"
-    }
-  ],
-  "background": {
-    "service_worker": "background.js"
-  },
   "icons": {
     "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   }
