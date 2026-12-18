@@ -14,12 +14,13 @@ importScripts("vendor/tldts/index.umd.min.js");
 
 // ── Badge color logic ──
 
-// The same bands and colours as the popup and the floating badge, which follow
-// the published tiers (A 90+, B 75-89, C 65-74, D 50-64, F <50). The toolbar
-// used 80/65/50/30, so a 78 was lime here and blue elsewhere (TRUS-2623).
+// The same bands and colours as the popup and the floating badge, cut where
+// the backend grades (supply_chain/grading.py: A 90+, B 80-89, C 65-79,
+// D 50-64, F <50). B started at 75 here, so a 78 (grade C, "Needs
+// Attention") showed the blue of "Trustworthy" (TRUS-2623).
 function getBadgeColor(score) {
   if (score >= 90) return "#22c55e"; // green  — Exemplary
-  if (score >= 75) return "#3b82f6"; // blue   — Trustworthy
+  if (score >= 80) return "#3b82f6"; // blue   — Trustworthy
   if (score >= 65) return "#a3e635"; // lime   — Needs Attention
   if (score >= 50) return "#f59e0b"; // amber  — Use With Caution
   return "#ef4444"; // red — High Risk
@@ -67,8 +68,8 @@ function gradeTier(grade, verified) {
   // Maps API letter grade to the canonical tier labels published on trustmodel.ai/agentcert
   if (verified)      return "Verified";
   if (grade === "A") return "Exemplary";        // 90-100
-  if (grade === "B") return "Trustworthy";      // 75-89
-  if (grade === "C") return "Needs Attention";  // 65-74
+  if (grade === "B") return "Trustworthy";      // 80-89
+  if (grade === "C") return "Needs Attention";  // 65-79
   if (grade === "D") return "Use With Caution"; // 50-64
   if (grade === "F") return "High Risk";        // <50
   return "Preliminary";
