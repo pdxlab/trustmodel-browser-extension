@@ -126,6 +126,9 @@ function fetchSiteScore(url, cb) {
             type:        "site",
             verified,
             preliminary: !verified,
+            // Why the score is capped (a brand-new domain, an invalid certificate,
+            // a lookalike name, a threat-list hit), shown under "Risks" (TRUS-2716).
+            riskFindings: Array.isArray(j.risk) ? j.risk.slice(0, 5).map(String) : [],
           };
         } else {
           // Site is reachable but unassessed — no score to show
