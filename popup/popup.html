@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
+  /* A thin slate scrollbar on a clear track, instead of Chrome's default grey
+     bar. Kept visible, not hidden: it is the only sign that the popup scrolls
+     to the sections below the score. */
+  html { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; overflow-x: hidden; }
+  /* Keyboard focus is always visible (TRUS-2623). */
+  :focus-visible { outline: 2px solid #0891b2; outline-offset: 2px; border-radius: 4px; }
   body { width: 320px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #fff; }
   .header { background: linear-gradient(135deg, #0f172a, #1e3a5f); padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
   .header-logo { width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0; }
@@ -24,7 +30,7 @@
   .tier-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 10px; font-weight: 700; margin-top: 4px; }
 
   .findings { padding: 0 20px 16px; }
-  .findings h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: #94a3b8; margin-bottom: 6px; }
+  .findings h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; margin-bottom: 6px; }
   .finding { font-size: 11px; padding: 4px 0; color: #475569; border-bottom: 1px solid #f1f5f9; }
   .finding.risk { color: #c2410c; }
   .finding.positive { color: #15803d; }
@@ -40,42 +46,54 @@
   .links .secondary { background: #f1f5f9; color: #475569; }
 
   .footer { padding: 12px 20px; text-align: center; border-top: 1px solid #f1f5f9; }
-  .footer a { font-size: 10px; color: #0891b2; text-decoration: none; }
+  .footer a { font-size: 11px; color: #0e7490; font-weight: 600; text-decoration: none; }
+  .site-meta { font-size: 11px; color: #64748b; margin: 2px 0 6px; }
 
   .prelim-badge { display: inline-block; margin-left: 6px; padding: 3px 8px; border-radius: 12px; font-size: 10px; font-weight: 700; background: #e2e8f0; color: #475569; vertical-align: middle; }
-  .disclaimer { margin: 0 20px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; font-size: 10px; color: #64748b; line-height: 1.45; }
+  .disclaimer { margin: 0 20px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; font-size: 11px; color: #64748b; line-height: 1.45; }
   .disclaimer strong { color: #475569; }
+  .disclaimer a, .verify .vhint a { color: #0e7490; font-weight: 600; text-decoration: none; }
   .verify { padding: 12px 20px 4px; border-top: 1px solid #f1f5f9; }
-  .verify .vtitle { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: #94a3b8; margin-bottom: 8px; }
+  .verify .vtitle { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: #64748b; margin-bottom: 8px; }
+  /* "Make this official" folds away under a score (TRUS-2623). */
+  details.verify { padding-bottom: 12px; }
+  details.verify > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
+  details.verify > summary::-webkit-details-marker { display: none; }
+  details.verify > summary::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid #64748b; border-bottom: 1.5px solid #64748b; transform: rotate(45deg); margin: 0 4px 3px 0; }
+  details.verify[open] > summary { margin-bottom: 10px; }
+  details.verify[open] > summary::after { transform: rotate(-135deg); margin-bottom: -3px; }
   .verify a.vbtn, .verify button.vbtn { display: block; width: 100%; text-align: center; padding: 10px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; border: none; cursor: pointer; margin-bottom: 8px; font-family: inherit; }
   .verify .vprimary { background: #0891b2; color: #fff; }
-  .verify .vsecondary { background: #fff; color: #0891b2; border: 1.5px solid #0891b2; }
-  .verify .vhint { font-size: 10px; color: #94a3b8; text-align: center; margin-bottom: 4px; }
+  .verify .vhint { font-size: 11px; color: #64748b; text-align: center; margin-bottom: 4px; line-height: 1.4; }
+  .verify .vlabel { display: block; margin: 4px 0 8px; }
   .verify .vhint a { color: #0891b2; text-decoration: none; font-weight: 600; }
 
   .workspace { padding: 14px 20px; border-top: 6px solid #f8fafc; }
-  .workspace h3 { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: #94a3b8; margin-bottom: 8px; }
+  .workspace h3 { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: #64748b; margin-bottom: 8px; }
   .ws-connected { font-size: 12px; color: #0f172a; }
   .ws-connected .org { font-weight: 700; }
-  .ws-sub { font-size: 10px; color: #94a3b8; margin-top: 2px; line-height: 1.4; }
-  .ws-note { font-size: 10px; color: #94a3b8; line-height: 1.45; }
-  .ws-detailed { font-size: 10px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 6px 8px; margin-top: 8px; line-height: 1.45; }
+  .ws-sub { font-size: 11px; color: #64748b; margin-top: 2px; line-height: 1.4; }
+  .ws-note { font-size: 11px; color: #64748b; line-height: 1.45; }
+  .field-label { display: block; font-size: 11px; font-weight: 600; color: #475569; margin-top: 10px; }
+  .ws-confirm { margin-top: 10px; }
+  .ws-detailed { font-size: 11px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 6px 8px; margin-top: 8px; line-height: 1.45; }
   .ws-row { display: flex; gap: 8px; margin-top: 10px; }
-  .ws-input { flex: 1; padding: 8px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 11px; }
+  .ws-input { flex: 1; min-width: 0; padding: 8px; border: 1px solid #8a94a6; border-radius: 6px; font-size: 12px; }
   .ws-btn { padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; border: none; cursor: pointer; background: #0891b2; color: #fff; }
   .ws-btn:disabled { opacity: .6; cursor: default; }
   .ws-btn.secondary { background: #f1f5f9; color: #475569; }
-  .ws-err { font-size: 10px; color: #dc2626; margin-top: 6px; min-height: 12px; }
+  .ws-btn.danger { background: #b91c1c; color: #fff; }
+  .ws-err { font-size: 11px; color: #dc2626; margin-top: 6px; min-height: 14px; }
 
   .shadow { padding: 14px 20px; border-top: 6px solid #f8fafc; }
-  .shadow h3 { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: #94a3b8; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .shadow h3 { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: #64748b; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
   .shadow .count { color: #0891b2; font-weight: 800; }
   .sa-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f8fafc; }
   .sa-name { font-size: 12px; font-weight: 600; color: #0f172a; }
-  .sa-cat { font-size: 10px; color: #94a3b8; }
+  .sa-cat { font-size: 11px; color: #64748b; }
   .sa-hits { font-size: 11px; font-weight: 700; color: #0891b2; white-space: nowrap; }
   .sa-empty { font-size: 11px; color: #64748b; line-height: 1.5; }
-  .sa-clear { font-size: 10px; color: #94a3b8; text-decoration: underline; cursor: pointer; background: none; border: none; padding: 0; }
+  .sa-clear { font-size: 11px; color: #64748b; text-decoration: underline; cursor: pointer; background: none; border: none; padding: 4px 0; font-family: inherit; }
 </style>
 </head>
 <body>
@@ -105,7 +123,7 @@
   <div class="workspace" id="workspace"></div>
 
   <div class="footer" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-    <a href="https://trustmodel.ai/leaderboard" target="_blank">281 systems scored</a>
+    <a href="https://trustmodel.ai/leaderboard" target="_blank">All rankings</a>
     <a href="https://trustmodel.ai/agentcert" target="_blank" style="color:#64748b;">How we score 0–100 →</a>
   </div>
 
