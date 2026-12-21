@@ -343,14 +343,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     connectWithInvite(request.code, request.apiBase, sendResponse);
     return true;
   }
-  if (request.action === "disconnectWorkspace") {
-    disconnect(sendResponse);
-    return true;
-  }
-  if (request.action === "reportNow") {
-    transmitNow(sendResponse);
-    return true;
-  }
   return true;
 });
 

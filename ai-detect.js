@@ -209,8 +209,9 @@ function recordPromptSent(svc, chars) {
   });
 }
 
-// On disconnect: names and token estimates are for the organization this
-// browser was connected to; none of them go to the next one.
+// When the organization ends the connection (a 401): names and token estimates
+// are for the organization this browser was connected to; none of them go to
+// the next one.
 function forgetDetailedUsage() {
   return updateShadow((inv) => {
     for (const e of Object.values(inv)) {

@@ -57,14 +57,6 @@ function saveEnrollment(enr, cb) {
   chrome.storage.local.set({ [ENROLL_KEY]: enr }, () => cb && cb(enr));
 }
 
-function disconnect(cb) {
-  // Clearing the watermark too, so a later re-connect starts a fresh report.
-  // File names and token estimates not yet reported are dropped (TRUS-2698).
-  chrome.storage.local.remove([ENROLL_KEY, SENT_KEY], () =>
-    forgetDetailedUsage().then(() => cb && cb({ ok: true })),
-  );
-}
-
 // Connected and reporting (TRUS-2698); file names also need detailed monitoring.
 function isReporting(enr) {
   return !!(enr && enr.ingestToken && !enr.needsReconnect);
@@ -267,8 +259,13 @@ function transmitOnce(cb) {
           if (r.status === 401) {
             // Token revoked or rotated (member removed, re-invited): stop and
             // say so in the popup instead of "Reporting to …" (TRUS-2622).
+            // This is now the only way a connection ends, so the file names
+            // and token estimates not yet reported to this organization are
+            // dropped here: none of them go to the next one (TRUS-2698).
             saveEnrollment({ ...enr, needsReconnect: true }, () =>
-              cb && cb({ error: "ingest 401", reconnectNeeded: true }),
+              forgetDetailedUsage().catch(() => {}).then(() =>
+                cb && cb({ error: "ingest 401", reconnectNeeded: true }),
+              ),
             );
             return;
           }
