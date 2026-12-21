@@ -16,10 +16,10 @@
 
     const palette = scoreNum >= 90
       ? { ring: '#22c55e', bg: '#f0fdf4', text: '#14532d', sub: '#16a34a' }   // green  — Exemplary 90+
-      : scoreNum >= 75
-      ? { ring: '#3b82f6', bg: '#eff6ff', text: '#1e3a8a', sub: '#2563eb' }   // blue   — Trustworthy 75-89
+      : scoreNum >= 80
+      ? { ring: '#3b82f6', bg: '#eff6ff', text: '#1e3a8a', sub: '#2563eb' }   // blue   — Trustworthy 80-89
       : scoreNum >= 65
-      ? { ring: '#a3e635', bg: '#f7fee7', text: '#3f6212', sub: '#65a30d' }   // lime   — Needs attention 65-74
+      ? { ring: '#a3e635', bg: '#f7fee7', text: '#3f6212', sub: '#65a30d' }   // lime   — Needs attention 65-79
       : scoreNum >= 50
       ? { ring: '#f59e0b', bg: '#fffbeb', text: '#78350f', sub: '#d97706' }   // amber  — Caution 50-64
       : { ring: '#ef4444', bg: '#fef2f2', text: '#7f1d1d', sub: '#dc2626' };  // red    — High Risk <50
