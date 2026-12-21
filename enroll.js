@@ -166,6 +166,21 @@ function counterReportedSoFar(prev, e, key) {
   return prev && typeof prev === "object" && prev.firstSeen === e.firstSeen ? prev[key] || 0 : 0;
 }
 
+// After a 401 the token estimates are dropped (forgetDetailedUsage), so their
+// watermark goes back to 0 too: otherwise new tokens stay under the old
+// organization's total and are never reported. Calls, active time and file
+// counts keep theirs, so only use after the 401 goes to the next organization.
+// Runs inside transmitOnce, so no other report writes the watermark meanwhile.
+function forgetTokenWatermark(cb) {
+  chrome.storage.local.get([SENT_KEY], (res) => {
+    const sent = res[SENT_KEY] || {};
+    for (const mark of Object.values(sent)) {
+      if (mark && typeof mark === "object") mark.estimatedTokens = 0;
+    }
+    chrome.storage.local.set({ [SENT_KEY]: sent }, () => cb && cb());
+  });
+}
+
 // File names per observation (the server's cap too); the rest go next time.
 const MAX_FILE_NAMES_PER_REPORT = 100;
 // A report that hasn't answered by then is given up (and retried next time),
@@ -264,7 +279,7 @@ function transmitOnce(cb) {
             // dropped here: none of them go to the next one (TRUS-2698).
             saveEnrollment({ ...enr, needsReconnect: true }, () =>
               forgetDetailedUsage().catch(() => {}).then(() =>
-                cb && cb({ error: "ingest 401", reconnectNeeded: true }),
+                forgetTokenWatermark(() => cb && cb({ error: "ingest 401", reconnectNeeded: true })),
               ),
             );
             return;
