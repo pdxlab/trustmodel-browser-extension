@@ -289,28 +289,16 @@ function renderWorkspace(enr) {
     el.innerHTML =
       `<h3>Workspace</h3>` +
       `<div class="ws-connected">✓ Reporting to <span class="org">${org}</span>${who}</div>` +
-      `<div class="ws-sub">Your AI usage is shared with your organization's TrustModel console.</div>` +
+      // No Report Now or Disconnect once connected: reports go
+      // every 15 minutes on their own, and only the organization ends the
+      // connection (removing the member makes the next report a 401).
+      `<div class="ws-sub">Your AI usage is shared with your organization's TrustModel console. ` +
+        `To stop sharing, ask your organization to remove you.</div>` +
       // TRUS-2698: say so whenever the organization has detailed monitoring on.
       (enr.detailedMonitoring
         ? `<div class="ws-detailed" id="ws-detailed">Your organization has turned on detailed monitoring: the names of files you attach ` +
           `to AI apps and the estimated size (in tokens) of what you send to them are reported. Your prompts are never stored or sent; only their length is measured, on this device.</div>`
-        : "") +
-      `<div class="ws-row">` +
-        `<button class="ws-btn" id="ws-report">Report Now</button>` +
-        (enr.managed ? "" : `<button class="ws-btn secondary" id="ws-disc">Disconnect…</button>`) +
-      `</div>`;
-    const rep = document.getElementById("ws-report");
-    if (rep)
-      rep.addEventListener("click", () => {
-        rep.textContent = "Reporting…";
-        rep.disabled = true;
-        chrome.runtime.sendMessage({ action: "reportNow" }, () => {
-          rep.textContent = "Report Now";
-          rep.disabled = false;
-        });
-      });
-    const disc = document.getElementById("ws-disc");
-    if (disc) disc.addEventListener("click", () => confirmDisconnect(disc.parentElement, org));
+        : "");
     return;
   }
 
@@ -322,23 +310,6 @@ function renderWorkspace(enr) {
       "organization can turn on, also the names of files you attach to AI apps). Nothing is sent until you connect.",
     );
   wireConnectForm();
-}
-
-// Invite codes work once, so reconnecting needs a new invite: ask first.
-function confirmDisconnect(row, org) {
-  row.outerHTML =
-    `<div class="ws-confirm" id="ws-confirm">` +
-      `<div class="ws-note" style="color:#475569">Stop reporting to ${org}? Reconnecting needs a new invite from your organization.</div>` +
-      `<div class="ws-row">` +
-        `<button class="ws-btn secondary" id="ws-cancel">Cancel</button>` +
-        `<button class="ws-btn danger" id="ws-disc-yes">Disconnect</button>` +
-      `</div>` +
-    `</div>`;
-  document.getElementById("ws-cancel").addEventListener("click", loadWorkspace);
-  document.getElementById("ws-disc-yes").addEventListener("click", () =>
-    chrome.runtime.sendMessage({ action: "disconnectWorkspace" }, loadWorkspace),
-  );
-  document.getElementById("ws-cancel").focus();
 }
 
 function escapeHtml(text) {

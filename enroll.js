@@ -57,14 +57,6 @@ function saveEnrollment(enr, cb) {
   chrome.storage.local.set({ [ENROLL_KEY]: enr }, () => cb && cb(enr));
 }
 
-function disconnect(cb) {
-  // Clearing the watermark too, so a later re-connect starts a fresh report.
-  // File names and token estimates not yet reported are dropped (TRUS-2698).
-  chrome.storage.local.remove([ENROLL_KEY, SENT_KEY], () =>
-    forgetDetailedUsage().then(() => cb && cb({ ok: true })),
-  );
-}
-
 // Connected and reporting (TRUS-2698); file names also need detailed monitoring.
 function isReporting(enr) {
   return !!(enr && enr.ingestToken && !enr.needsReconnect);
@@ -174,6 +166,21 @@ function counterReportedSoFar(prev, e, key) {
   return prev && typeof prev === "object" && prev.firstSeen === e.firstSeen ? prev[key] || 0 : 0;
 }
 
+// After a 401 the token estimates are dropped (forgetDetailedUsage), so their
+// watermark goes back to 0 too: otherwise new tokens stay under the old
+// organization's total and are never reported. Calls, active time and file
+// counts keep theirs, so only use after the 401 goes to the next organization.
+// Runs inside transmitOnce, so no other report writes the watermark meanwhile.
+function forgetTokenWatermark(cb) {
+  chrome.storage.local.get([SENT_KEY], (res) => {
+    const sent = res[SENT_KEY] || {};
+    for (const mark of Object.values(sent)) {
+      if (mark && typeof mark === "object") mark.estimatedTokens = 0;
+    }
+    chrome.storage.local.set({ [SENT_KEY]: sent }, () => cb && cb());
+  });
+}
+
 // File names per observation (the server's cap too); the rest go next time.
 const MAX_FILE_NAMES_PER_REPORT = 100;
 // A report that hasn't answered by then is given up (and retried next time),
@@ -267,8 +274,13 @@ function transmitOnce(cb) {
           if (r.status === 401) {
             // Token revoked or rotated (member removed, re-invited): stop and
             // say so in the popup instead of "Reporting to …" (TRUS-2622).
+            // This is now the only way a connection ends, so the file names
+            // and token estimates not yet reported to this organization are
+            // dropped here: none of them go to the next one (TRUS-2698).
             saveEnrollment({ ...enr, needsReconnect: true }, () =>
-              cb && cb({ error: "ingest 401", reconnectNeeded: true }),
+              forgetDetailedUsage().catch(() => {}).then(() =>
+                forgetTokenWatermark(() => cb && cb({ error: "ingest 401", reconnectNeeded: true })),
+              ),
             );
             return;
           }
