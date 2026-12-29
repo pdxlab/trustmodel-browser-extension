@@ -88,7 +88,9 @@ function fetchSiteScore(url, cb) {
   //
   // cb(data, status): data is null when there's no score; status is
   // "unavailable" when the API couldn't be reached or refused (429, 5xx,
-  // timeout), so callers can say so instead of showing a number (TRUS-2620).
+  // timeout), so callers can say so instead of showing a number (TRUS-2620),
+  // and "not_checked" when the vendor is Attested but no rated public scan
+  // backs its answers, so there is no score to show (TRUS-2953).
 
   const domain = siteDomain(url);
   if (!domain) { cb(null); return; }
@@ -100,7 +102,7 @@ function fetchSiteScore(url, cb) {
     // and hasn't expired. Static-DB entries are never cached, so they
     // never block a fresh API fetch.
     if (cached && (cached.source === "api" || !cached.source) && Date.now() - cached.at < scoreTtl(cached)) {
-      cb(cached.data);
+      cb(cached.data, cached.notChecked ? "not_checked" : undefined);
       return; // cache hit — popup.js reads score:<host> directly, no extra write needed
     }
 
@@ -135,10 +137,13 @@ function fetchSiteScore(url, cb) {
           // Site is reachable but unassessed — no score to show
           data = null;
         }
+        // TRUS-2953: Attested, but no rated public scan backs its answers. Still no
+        // score anywhere (badge, page badge, popup); the popup says why.
+        const notChecked = !data && !!(j && j.not_independently_checked);
         // Cache API result — this is the shared truth across all three surfaces.
         // "No score" is cached too, for NO_SCORE_TTL_MS (TRUS-2617).
-        chrome.storage.local.set({ [key]: { at: Date.now(), source: "api", data } });
-        return [data];
+        chrome.storage.local.set({ [key]: { at: Date.now(), source: "api", data, notChecked } });
+        return [data, notChecked ? "not_checked" : undefined];
       })
       .catch(() => {
         // API unreachable, rate-limited or erroring: no number at all. The
@@ -167,7 +172,13 @@ function rememberTab(tabId, nav, url, data, status) {
   if (!tabId || tabNav[tabId] !== nav) return;
   chrome.storage.local.set({
     // domain: what was looked up, and what the popup's request form names.
-    ["tab:" + tabId]: { data: data || null, url, domain: siteDomain(url), unavailable: status === "unavailable" },
+    ["tab:" + tabId]: {
+      data: data || null,
+      url,
+      domain: siteDomain(url),
+      unavailable: status === "unavailable",
+      notChecked: status === "not_checked",
+    },
   });
 }
 
@@ -178,7 +189,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 // ── Update badge when tab changes ──
 
-function paintBadge(tabId, data) {
+function paintBadge(tabId, data, status) {
   if (!tabId) return;
   if (data) {
     chrome.action.setBadgeText({ tabId, text: String(data.score) });
@@ -186,7 +197,13 @@ function paintBadge(tabId, data) {
     chrome.action.setTitle({ tabId, title: `TrustScore: ${data.score}/100 — ${data.tier}` });
   } else {
     chrome.action.setBadgeText({ tabId, text: "" });
-    chrome.action.setTitle({ tabId, title: "TrustModel Safety Check — No score yet for this site" });
+    chrome.action.setTitle({
+      tabId,
+      title:
+        status === "not_checked"
+          ? "TrustModel Safety Check — Not independently checked"
+          : "TrustModel Safety Check — No score yet for this site",
+    });
   }
 }
 
@@ -199,7 +216,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     const nav = tabNav[tabId];
     fetchSiteScore(tab.url, (data, status) => {
       rememberTab(tabId, nav, tab.url, data, status);
-      paintBadge(tabId, data);
+      paintBadge(tabId, data, status);
     });
   }
 });
@@ -283,7 +300,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       // The toolbar badge too: tabs.onUpdated only sees tab.url on the AI
       // hosts we have permission for, so on every other site the toolbar
       // stayed blank (TRUS-2623). Skipped if the tab has moved on.
-      if (tabId && tabNav[tabId] === nav) paintBadge(tabId, data);
+      if (tabId && tabNav[tabId] === nav) paintBadge(tabId, data, status);
       sendResponse(data);
     });
     return true;
