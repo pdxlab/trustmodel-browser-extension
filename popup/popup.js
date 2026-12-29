@@ -23,6 +23,15 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       showNoScore("TrustScore is temporarily unavailable. Try again in a minute.", "");
       return;
     }
+    // TRUS-2953: Attested, but no rated public scan backs its answers.
+    if (entry && entry.notChecked) {
+      showNoScore(
+        "Not independently checked. This vendor answered TrustModel's questionnaire, " +
+          "but our public scan hasn't been able to rate its site yet, so no TrustScore is shown.",
+        entry.domain
+      );
+      return;
+    }
     if (entry && !entry.domain) {
       showNoScore("TrustScores cover websites on their own public domain. This page isn't looked up.", "");
       return;
